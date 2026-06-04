@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Inkwell — A Modern Content Platform</title>
+<meta name="description" content="Inkwell is a secure, scalable content management platform for writers, thinkers, and creators. Publish articles, engage with readers, and build your audience." />
+<meta property="og:title" content="Inkwell — A Modern Content Platform" />
+<meta property="og:description" content="Publish. Engage. Grow. A complete content management platform." />
+<meta property="og:type" content="website" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+          serif: ['Fraunces', 'Georgia', 'serif'],
+          mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+        },
+        colors: {
+          ink: {
+            50:  '#f7f7f5',
+            100: '#ecebe5',
+            200: '#d6d4c8',
+            300: '#b6b2a1',
+            400: '#8d8875',
+            500: '#6b6757',
+            600: '#504d40',
+            700: '#3a382f',
+            800: '#26241e',
+            900: '#161510',
+          }
+        },
+        animation: {
+          'fade-in': 'fadeIn 0.4s ease-out',
+          'slide-up': 'slideUp 0.4s ease-out',
+          'pulse-soft': 'pulseSoft 2s ease-in-out infinite',
+        },
+        keyframes: {
+          fadeIn: { '0%': { opacity: 0 }, '100%': { opacity: 1 } },
+          slideUp: { '0%': { opacity: 0, transform: 'translateY(10px)' }, '100%': { opacity: 1, transform: 'translateY(0)' } },
+          pulseSoft: { '0%, 100%': { opacity: 1 }, '50%': { opacity: 0.6 } },
+        }
+      }
+    }
+  }
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700;9..144,800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  html { scroll-behavior: smooth; }
+  body { font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
+  .font-serif { font-family: 'Fraunces', serif; }
+  .font-mono { font-family: 'JetBrains Mono', monospace; }
+  .prose-ink p { margin-bottom: 1rem; line-height: 1.8; }
+  .prose-ink h2 { font-family: 'Fraunces', serif; font-size: 1.75rem; font-weight: 700; margin: 2rem 0 1rem; }
+  .prose-ink h3 { font-family: 'Fraunces', serif; font-size: 1.35rem; font-weight: 600; margin: 1.5rem 0 0.75rem; }
+  .prose-ink blockquote { border-left: 3px solid #504d40; padding-left: 1rem; font-style: italic; color: #504d40; margin: 1rem 0; }
+  .prose-ink code { background: #ecebe5; padding: 0.125rem 0.375rem; border-radius: 0.25rem; font-size: 0.875em; }
+  .dark .prose-ink code { background: #3a382f; }
+  .dark .prose-ink blockquote { border-color: #b6b2a1; color: #b6b2a1; }
+  .prose-ink pre { background: #161510; color: #ecebe5; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; margin: 1rem 0; font-family: 'JetBrains Mono', monospace; font-size: 0.875rem; }
+  .dark .prose-ink pre { background: #f7f7f5; color: #161510; }
+  .scrollbar-hide::-webkit-scrollbar { display: none; }
+  .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+  .gradient-mask-r { mask-image: linear-gradient(to right, black 70%, transparent 100%); -webkit-mask-image: linear-gradient(to right, black 70%, transparent 100%); }
+  .glass { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  .ring-focus:focus { outline: none; box-shadow: 0 0 0 3px rgba(80,77,64,0.3); }
+  .editor-content:empty:before { content: attr(data-placeholder); color: #8d8875; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+  .toast-enter { animation: slideIn 0.3s ease-out; }
+  @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  @keyframes slideOut { to { transform: translateX(100%); opacity: 0; } }
+</style>
+</head>
+<body class="bg-ink-50 dark:bg-ink-900 text-ink-900 dark:text-ink-50 transition-colors duration-300">
+<div id="root"></div>
+
+<script type="text/babel" data-presets="env,react">
+const { useState, useEffect, useMemo, useRef, useCallback, createContext, useContext, Fragment } = React;
+
+/* =====================================================
+   SEED DATA — Simulated Backend / Database
+   Models: User, Post, Comment
+   Relationships: User 1—N Post, User 1—N Comment,
+                  Post 1—N Comment, Comment self-ref (parent)
+===================================================== */
+const SEED_USERS = [
+  { id: 'u1', name: 'Ada Lovelace', email: 'ada@inkwell.dev', password: 'password', role: 'admin', avatar: 'https://api.dicebear.com/7.x/initials/svg?seed=Ada%20Lovelace&backgroundColor=504d40', bio: 'Editor-in-chief. Mathematician by training, writer by passion.' },
+  { id: 'u2', name: 'Marcus Chen', email: 'marcus@inkwell.dev', password: 'password', role: 'user', avatar: 'https://api.dicebear.com/7.x/initials/svg?seed=Marcus%20Chen&backgroundColor=6b6757', bio: 'Frontend engineer exploring the edges of design systems.' },
+  { id: 'u3', name: 'Sofia Reyes', email: 'sofia@inkwell.dev', password: 'password', role: 'user', avatar: 'https://api.dicebear.com/7.x/initials/svg?seed=Sofia%20Reyes&backgroundColor=8d8875', bio: 'Product designer. I write about craft and decision-making.' },
+  { id: 'u4', name: 'Yuki Tanaka', email: 'yuki@inkwell.dev', password: 'password', role: 'user', avatar: 'https://api.dicebear.com/7.x/initials/svg?seed=Yuki%20Tanaka&backgroundColor=3a382f', bio: 'Backend & infrastructure. Distributed systems enthusiast.' },
+];
+
+const SEED_POSTS = [
+  {
+    id: 'p1', authorId: 'u1', slug: 'the-art-of-slow-software',
+    title: 'The Art of Slow Software',
+    subtitle: 'Why the best products are built one thoughtful decision at a time.',
+    cover: 'https://images.unsplash.com/photo-1517842645767-c639042777db?w=1200&q=80',
+    tags: ['craft', 'product', 'essay'], category: 'Essays',
+    status: 'published', createdAt: Date.now() - 1000*60*60*24*2, readTime: 7,
+    likes: ['u2','u3','u4'],
+    blocks: [
+      { type: 'p', text: 'In an industry obsessed with shipping fast, there is a quiet rebellion brewing. A growing community of builders is asking: what if we slowed down?' },
+      { type: 'h2', text: 'Velocity is not the goal' },
+      { type: 'p', text: 'The first metric every startup worships is speed. Ship faster! Move quickly and break things! But somewhere along the way, we forgot that the goal was never the motion — it was the destination.' },
+      { type: 'quote', text: 'Make it work, make it right, make it fast — in that order. The mistake is believing they must happen simultaneously.' },
+      { type: 'p', text: 'The most enduring products I have used were not built in a weekend. They were shaped by years of small corrections, each one a tiny conversation between the maker and the medium.' },
+      { type: 'h3', text: 'What slow looks like in practice' },
+      { type: 'p', text: 'Slow software is not lazy software. It is software that respects the user. It is software that has been sat with, debated, and reimagined. It carries the fingerprints of a thousand small decisions.' },
+      { type: 'code', text: "// The best systems are the ones that age well.\nfunction build() {\n  return write()\n    .then(refactor)\n    .then(observe)\n    .then(refactor); // ... forever\n}" },
+      { type: 'p', text: 'There is a kind of beauty in this patience — a refusal to declare victory prematurely. The best engineers I know are the ones who can sit with ambiguity the longest.' },
+    ]
+  },
+  {
+    id: 'p2', authorId: 'u2', slug: 'design-tokens-from-scratch',
+    title: 'Design Tokens From Scratch: A Practical Guide',
+    subtitle: 'How to build a token system that scales with your product.',
+    cover: 'https://images.unsplash.com/photo-1558655146-d09347e92766?w=1200&q=80',
+    tags: ['design', 'frontend', 'systems'], category: 'Engineering',
+    status: 'published', createdAt: Date.now() - 1000*60*60*24*5, readTime: 9,
+    likes: ['u1','u3'],
+    blocks: [
+      { type: 'p', text: 'Design tokens are the atoms of a design system. Get them right, and everything else falls into place. Get them wrong, and you inherit a decade of technical debt.' },
+      { type: 'h2', text: 'The three layers' },
+      { type: 'p', text: 'A healthy token system has three layers: primitive, semantic, and component. Each layer abstracts the one below it, creating a clean separation of concerns.' },
+      { type: 'code', text: "/* Primitive */\n--blue-500: #3b82f6;\n\n/* Semantic */\n--color-action: var(--blue-500);\n\n/* Component */\n--button-primary-bg: var(--color-action);" },
+      { type: 'p', text: 'This structure lets you rebrand your product by changing six values, instead of six thousand.' },
+    ]
+  },
+  {
+    id: 'p3', authorId: 'u3', slug: 'notes-on-restraint',
+    title: 'Notes on Restraint',
+    subtitle: 'The hardest skill in design is knowing what to leave out.',
+    cover: 'https://images.unsplash.com/photo-1499951360447-b19be8fe80f5?w=1200&q=80',
+    tags: ['design', 'craft'], category: 'Design',
+    status: 'published', createdAt: Date.now() - 1000*60*60*24*8, readTime: 5,
+    likes: ['u1','u2','u4'],
+    blocks: [
+      { type: 'p', text: 'Every element on a screen is a question. Do I need this? What is it doing for the user? What is it doing to the user?' },
+      { type: 'h2', text: 'Subtraction as a feature' },
+      { type: 'p', text: 'The best designers I know are not the ones who add the most — they are the ones who remove the most. They treat every pixel as a cost to the reader.' },
+      { type: 'quote', text: 'Perfection is achieved not when there is nothing more to add, but when there is nothing left to take away.' },
+    ]
+  },
+  {
+    id: 'p4', authorId: 'u4', slug: 'eventual-consistency-in-practice',
+    title: 'Eventual Consistency in Practice',
+    subtitle: 'Lessons from running distributed systems at scale.',
+    cover: 'https://images.unsplash.com/photo-1518432031352-d6fc5c10da5a?w=1200&q=80',
+    tags: ['systems', 'backend', 'distributed'], category: 'Engineering',
+    status: 'published', createdAt: Date.now() - 1000*60*60*24*12, readTime: 12,
+    likes: ['u1','u2'],
+    blocks: [
+      { type: 'p', text: 'CAP theorem is not a tradeoff you make once. It is a tradeoff you make ten thousand times, in every line of code you write.' },
+      { type: 'h2', text: 'Why your cache is lying to you' },
+      { type: 'p', text: 'Caches are not sources of truth. They are lies we tell ourselves to make things faster. The question is: which lies are acceptable?' },
+    ]
+  },
+  {
+    id: 'p5', authorId: 'u1', slug: 'a-letter-to-new-writers',
+    title: 'A Letter to New Writers',
+    subtitle: 'You do not need permission. You need a chair and a sentence.',
+    cover: 'https://images.unsplash.com/photo-1455390582262-044cdead277a?w=1200&q=80',
+    tags: ['writing', 'essay'], category: 'Essays',
+    status: 'published', createdAt: Date.now() - 1000*60*60*24*20, readTime: 4,
+    likes: ['u2','u3','u4'],
+    blocks: [
+      { type: 'p', text: 'The blank page is a myth invented by people who have never actually sat down to write. The truth is that the page is never blank — it is full of the last thing you were afraid to say.' },
+      { type: 'p', text: 'Write badly first. Edit bravely later. Ship it anyway.' },
+    ]
+  },
+];
+
+const SEED_COMMENTS = [
+  { id: 'c1', postId: 'p1', authorId: 'u2', parentId: null, text: 'This resonates deeply. I have been telling my team for years that "move fast" is not a strategy.', createdAt: Date.now() - 1000*60*60*24, likes: ['u1','u3'] },
+  { id: 'c2', postId: 'p1', authorId: 'u3', parentId: 'c1', text: 'Agreed, but how do you convince leadership that "slow" is a feature?', createdAt: Date.now() - 1000*60*60*20, likes: ['u2'] },
+  { id: 'c3', postId: 'p1', authorId: 'u1', parentId: 'c2', text: 'With data. Slow teams ship fewer features but fewer bugs. Track both.', createdAt: Date.now() - 1000*60*60*18, likes: ['u2','u3','u4'] },
+  { id: 'c4', postId: 'p1', authorId: 'u4', parentId: null, text: 'Beautiful piece. The "make it work, make it right, make it fast" mantra is underrated.', createdAt: Date.now() - 1000*60*60*12, likes: ['u1'] },
+  { id: 'c5', postId: 'p2', authorId: 'u1', parentId: null, text: 'Great breakdown. We adopted this exact structure two years ago and have not looked back.', createdAt: Date.now() - 1000*60*60*24*3, likes: ['u2'] },
+  { id: 'c6', postId: 'p2', authorId: 'u3', parentId: null, text: 'Would love a follow-up on the tooling side — how do you sync tokens across web, iOS, and Android?', createdAt: Date.now() - 1000*60*60*24*2, likes: [] },
+  { id: 'c7', postId: 'p3', authorId: 'u2', parentId: null, text: 'The Saint-Exupéry quote is perfect. I am framing this.', createdAt: Date.now() - 1000*60*60*6, likes: ['u1'] },
+];
+
+/* =====================================================
+   LOCAL STORAGE BACKEND SIMULATION
+   In production, this would be REST API calls:
+   GET /api/posts, POST /api/posts, etc.
+===================================================== */
+const DB_KEY = 'inkwell_db_v1';
+const SESSION_KEY = 'inkwell_session_v1';
+
+const loadDB = () => {
+  try {
+    const stored = localStorage.getItem(DB_KEY);
+    if (stored) return JSON.parse(stored);
+  } catch (e) {}
+  const db = { users: SEED_USERS, posts: SEED_POSTS, comments: SEED_COMMENTS };
+  localStorage.setItem(DB_KEY, JSON.stringify(db));
+  return db;
+};
+const saveDB = (db) => localStorage.setItem(DB_KEY, JSON.stringify(db));
+const loadSession = () => { try { return JSON.parse(localStorage.getItem(SESSION_KEY)); } catch { return null; } };
+const saveSession = (s) => s ? localStorage.setItem(SESSION_KEY, JSON.stringify(s)) : localStorage.removeItem(SESSION_KEY);
+
+/* =====================================================
+   AUTH CONTEXT — Simulates JWT + RBAC
+   In production: token refresh, httpOnly cookies
+===================================================== */
+const AuthContext = createContext(null);
+const ThemeContext = createContext(null);
+const ToastContext = createContext(null);
+
+function App() {
+  const [db, setDb] = useState(loadDB);
+  const [session, setSession] = useState(loadSession);
+  const [theme, setTheme] = useState(() => localStorage.getItem('inkwell_theme') || 'light');
+  const [toasts, setToasts] = useState([]);
+  const [route, setRoute] = useState({ name: 'home', params: {} });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    localStorage.setItem('inkwell_theme', theme);
+  }, [theme]);
+
+  useEffect(() => { saveDB(db); }, [db]);
+  useEffect(() => { saveSession(session); }, [session]);
+
+  const currentUser = useMemo(() => {
+    if (!session) return null;
+    return db.users.find(u => u.id === session.userId) || null;
+  }, [session, db.users]);
+
+  const addToast = useCallback((message, type = 'info') => {
+    const id = Math.random().toString(36).slice(2);
+    setToasts(t => [...t, { id, message, type }]);
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3500);
+  }, []);
+
+  // Auth actions
+  const login = (email, password) => {
+    const user = db.users.find(u => u.email === email && u.password === password);
+    if (!user) return { ok: false, error: 'Invalid email or password.' };
+    setSession({ userId: user.id, token: 'mock.jwt.' + Math.random().toString(36).slice(2) });
+    addToast(`Welcome back, ${user.name.split(' ')[0]}.`, 'success');
+    return { ok: true, user };
+  };
+  const signup = ({ name, email, password }) => {
+    if (db.users.some(u => u.email === email)) return { ok: false, error: 'Email already in use.' };
+    const newUser = {
+      id: 'u' + (db.users.length + 1) + '_' + Date.now().toString(36),
+      name, email, password, role: 'user',
+      avatar: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(name)}&backgroundColor=6b6757`,
+      bio: ''
+    };
+    setDb(d => ({ ...d, users: [...d.users, newUser] }));
+    setSession({ userId: newUser.id, token: 'mock.jwt.' + Math.random().toString(36).slice(2) });
+    addToast(`Welcome to Inkwell, ${name.split(' ')[0]}!`, 'success');
+    return { ok: true, user: newUser };
+  };
+  const logout = () => { setSession(null); setRoute({ name: 'home' }); addToast('Signed out.', 'info'); };
+
+  // CRUD actions
+  const createPost = (data) => {
+    if (!currentUser) return null;
+    const slug = data.title.toLowerCase().replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-').slice(0, 80);
+    const post = {
+      id: 'p' + (db.posts.length + 1) + '_' + Date.now().toString(36),
+      authorId: currentUser.id, slug, status: data.status || 'draft',
+      title: data.title, subtitle: data.subtitle || '', cover: data.cover || '',
+      tags: data.tags || [], category: data.category || 'Essays',
+      blocks: data.blocks || [{ type: 'p', text: '' }],
+      likes: [], createdAt: Date.now(), readTime: Math.max(1, Math.round((data.blocks || []).reduce((acc, b) => acc + (b.text || '').split(/\s+/).length, 0) / 200))
+    };
+    setDb(d => ({ ...d, posts: [post, ...d.posts] }));
+    return post;
+  };
+  const updatePost = (id, patch) => setDb(d => ({ ...d, posts: d.posts.map(p => p.id === id ? { ...p, ...patch, readTime: patch.blocks ? Math.max(1, Math.round(patch.blocks.reduce((a,b)=>a+(b.text||'').split(/\s+/).length,0)/200)) : p.readTime } : p) }));
+  const deletePost = (id) => setDb(d => ({ ...d, posts: d.posts.filter(p => p.id !== id), comments: d.comments.filter(c => c.postId !== id) }));
+  const togglePostLike = (id) => {
+    if (!currentUser) { addToast('Sign in to like posts.', 'info'); return; }
+    setDb(d => ({ ...d, posts: d.posts.map(p => p.id === id ? { ...p, likes: p.likes.includes(currentUser.id) ? p.likes.filter(uid => uid !== currentUser.id) : [...p.likes, currentUser.id] } : p) }));
+  };
+  const addComment = (postId, text, parentId = null) => {
+    if (!currentUser) { addToast('Sign in to comment.', 'info'); return null; }
+    const comment = { id: 'c' + Date.now().toString(36), postId, authorId: currentUser.id, parentId, text, createdAt: Date.now(), likes: [] };
+    setDb(d => ({ ...d, comments: [...d.comments, comment] }));
+    return comment;
+  };
+  const deleteComment = (id) => setDb(d => ({ ...d, comments: d.comments.filter(c => c.id !== id) }));
+  const toggleCommentLike = (id) => {
+    if (!currentUser) { addToast('Sign in to like comments.', 'info'); return; }
+    setDb(d => ({ ...d, comments: d.comments.map(c => c.id === id ? { ...c, likes: c.likes.includes(currentUser.id) ? c.likes.filter(uid => uid !== currentUser.id) : [...c.likes, currentUser.id] } : c) }));
+  };
+
+  const navigate = useCallback((name, params = {}) => {
+    setRoute({ name, params });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  return (
+    <AuthContext.Provider value={{ currentUser, login, signup, logout, can: (action) => {
+      if (!currentUser) return action === 'read';
+      if (currentUser.role === 'admin') return true;
+      if (action === 'read' || action === 'comment' || action === 'like') return true;
+      return false;
+    }}}>
+      <ThemeContext.Provider value={{ theme, setTheme }}>
+        <ToastContext.Provider value={{ toasts, addToast }}>
+          <div className="min-h-screen flex flex-col">
+            <Header route={route} navigate={navigate} />
+            <main className="flex-1">
+              {route.name === 'home' && <HomeView db={db} navigate={navigate} togglePostLike={togglePostLike} />}
+              {route.name === 'post' && <PostView db={db} postId={route.params.id} navigate={navigate} togglePostLike={togglePostLike} addComment={addComment} deleteComment={deleteComment} toggleCommentLike={toggleCommentLike} deletePost={deletePost} />}
+              {route.name === 'editor' && <EditorView db={db} navigate={navigate} createPost={createPost} updatePost={updatePost} postId={route.params.id} />}
+              {route.name === 'profile' && <ProfileView db={db} userId={route.params.id || currentUser?.id} navigate={navigate} togglePostLike={togglePostLike} />}
+              {route.name === 'admin' && <AdminView db={db} navigate={navigate} deletePost={deletePost} deleteComment={deleteComment} />}
+              {route.name === 'login' && <AuthView mode="login" navigate={navigate} />}
+              {route.name === 'signup' && <AuthView mode="signup" navigate={navigate} />}
+              {route.name === 'drafts' && <DraftsView db={db} navigate={navigate} />}
+            </main>
+            <Footer />
+            <ToastList />
+          </div>
+        </ToastContext.Provider>
+      </ThemeContext.Provider>
+    </AuthContext.Provider>
+  );
+}
+
+/* =====================================================
+   UI PRIMITIVES
+===================================================== */
+const Icon = ({ name, className = "w-4 h-4" }) => {
+  const paths = {
+    home: <><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V9.5Z"/></>,
+    search: <><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></>,
+    edit: <><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z"/></>,
+    heart: <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z"/>,
+    comment: <><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/></>,
+    user: <><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></>,
+    sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></>,
+    moon: <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/>,
+    menu: <><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></>,
+    x: <><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></>,
+    check: <polyline points="20 6 9 17 4 12"/>,
+    bold: <><path d="M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6Z"/><path d="M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6Z"/></>,
+    italic: <><line x1="19" y1="4" x2="10" y2="4"/><line x1="14" y1="20" x2="5" y2="20"/><line x1="15" y1="4" x2="9" y2="20"/></>,
+    quote: <><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1Z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1Z"/></>,
+    code: <><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></>,
+    h2: <><path d="M4 12h8"/><path d="M4 18V6"/><path d="M12 18V6"/><path d="M21 18h-4c0-4 4-3 4-6 0-1.5-2-2.5-4-1"/></>,
+    list: <><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></>,
+    image: <><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></>,
+    clock: <><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></>,
+    trash: <><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></>,
+    more: <><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></>,
+    shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>,
+    arrow: <><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></>,
+    reply: <><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></>,
+    send: <><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></>,
+    bookmark: <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16Z"/>,
+    sparkles: <><path d="M12 3l1.9 5.8L20 10l-5.8 1.9L12 18l-1.9-5.8L4 10l5.8-1.9L12 3z"/><path d="M19 14l.9 2.6L22 17.5l-2.1.9L19 21l-.9-2.6L16 17.5l2.1-.9L19 14z"/></>,
+    feather: <><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><line x1="16" y1="8" x2="2" y2="22"/><line x1="17.5" y1="15" x2="9" y2="15"/></>,
+  };
+  return <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className}>{paths[name]}</svg>;
+};
+
+const Button = ({ children, variant = 'primary', size = 'md', className = '', ...props }) => {
+  const variants = {
+    primary: 'bg-ink-900 dark:bg-ink-50 text-ink-50 dark:text-ink-900 hover:bg-ink-800 dark:hover:bg-ink-100',
+    secondary: 'bg-ink-100 dark:bg-ink-800 text-ink-900 dark:text-ink-50 hover:bg-ink-200 dark:hover:bg-ink-700',
+    ghost: 'bg-transparent text-ink-700 dark:text-ink-200 hover:bg-ink-100 dark:hover:bg-ink-800',
+    outline: 'bg-transparent border border-ink-300 dark:border-ink-700 text-ink-900 dark:text-ink-50 hover:bg-ink-100 dark:hover:bg-ink-800',
+    danger: 'bg-red-600 text-white hover:bg-red-700',
+  };
+  const sizes = { sm: 'px-3 py-1.5 text-xs', md: 'px-4 py-2 text-sm', lg: 'px-6 py-3 text-base' };
+  return <button className={`inline-flex items-center justify-center gap-2 font-medium rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed ring-focus ${variants[variant]} ${sizes[size]} ${className}`} {...props}>{children}</button>;
+};
+
+const Avatar = ({ user, size = 'md' }) => {
+  const sizes = { sm: 'w-8 h-8 text-xs', md: 'w-10 h-10 text-sm', lg: 'w-16 h-16 text-lg', xl: 'w-24 h-24 text-2xl' };
+  return (
+    <div className={`${sizes[size]} rounded-full overflow-hidden bg-ink-200 dark:bg-ink-700 flex items-center justify-center font-semibold text-ink-700 dark:text-ink-200 ring-2 ring-ink-100 dark:ring-ink-800 flex-shrink-0`}>
+      {user?.avatar ? <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" /> : user?.name?.[0] || '?'}
+    </div>
+  );
+};
+
+const formatTime = (ts) => {
+  const diff = Date.now() - ts;
+  const m = Math.floor(diff / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  if (d < 30) return `${d}d ago`;
+  return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+};
+
+/* =====================================================
+   HEADER
+===================================================== */
+function Header({ route, navigate }) {
+  const { currentUser, logout } = useContext(AuthContext);
+  const { theme, setTheme } = useContext(ThemeContext);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef(null);
+
+  useEffect(() => {
+    const click = (e) => { if (userMenuRef.current && !userMenuRef.current.contains(e.target)) setUserMenuOpen(false); };
+    document.addEventListener('mousedown', click);
+    return () => document.removeEventListener('mousedown', click);
+  }, []);
+
+  const searchResults = useMemo(() => {
+    if (!searchQuery.trim()) return [];
+    const q = searchQuery.toLowerCase();
+    const db = loadDB();
+    return db.posts.filter(p => p.status === 'published' && (p.title.toLowerCase().includes(q) || p.subtitle.toLowerCase().includes(q) || p.tags.some(t => t.toLowerCase().includes(q))));
+  }, [searchQuery]);
+
+  return (
+    <header className="sticky top-0 z-40 bg-ink-50/80 dark:bg-ink-900/80 glass border-b border-ink-200 dark:border-ink-800">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="flex items-center justify-between h-16">
+          <div className="flex items-center gap-8">
+            <button onClick={() => navigate('home')} className="flex items-center gap-2 group">
+              <div className="w-8 h-8 rounded-lg bg-ink-900 dark:bg-ink-50 flex items-center justify-center text-ink-50 dark:text-ink-900 group-hover:rotate-12 transition-transform">
+                <Icon name="feather" className="w-4 h-4" />
+              </div>
+              <span className="font-serif text-xl font-bold tracking-tight">Inkwell</span>
+            </button>
+            <nav className="hidden md:flex items-center gap-1">
+              <button onClick={() => navigate('home')} className={`px-3 py-1.5 text-sm rounded-md font-medium transition-colors ${route.name === 'home' ? 'text-ink-900 dark:text-ink-50' : 'text-ink-500 dark:text-ink-400 hover:text-ink-900 dark:hover:text-ink-50'}`}>Home</button>
+              {currentUser && <button onClick={() => navigate('drafts')} className={`px-3 py-1.5 text-sm rounded-md font-medium transition-colors ${route.name === 'drafts' ? 'text-ink-900 dark:text-ink-50' : 'text-ink-500 dark:text-ink-400 hover:text-ink-900 dark:hover:text-ink-50'}`}>Your Drafts</button>}
+              {currentUser?.role === 'admin' && <button onClick={() => navigate('admin')} className={`px-3 py-1.5 text-sm rounded-md font-medium transition-colors flex items-center gap-1 ${route.name === 'admin' ? 'text-ink-900 dark:text-ink-50' : 'text-ink-500 dark:text-ink-400 hover:text-ink-900 dark:hover:text-ink-50'}`}><Icon name="shield" className="w-3.5 h-3.5"/>Admin</button>}
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <button onClick={() => setSearchOpen(!searchOpen)} className="p-2 rounded-md text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-800 transition-colors">
+                <Icon name="search" />
+              </button>
+              {searchOpen && (
+                <div className="absolute right-0 mt-2 w-80 max-w-[90vw] bg-white dark:bg-ink-800 rounded-xl shadow-2xl border border-ink-200 dark:border-ink-700 p-2 animate-fade-in">
+                  <div className="flex items-center gap-2 px-3 py-2">
+                    <Icon name="search" className="w-4 h-4 text-ink-400" />
+                    <input autoFocus value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Search posts, tags, authors..." className="flex-1 bg-transparent outline-none text-sm" />
+                    <button onClick={() => { setSearchOpen(false); setSearchQuery(''); }}><Icon name="x" className="w-4 h-4 text-ink-400" /></button>
+                  </div>
+                  {searchQuery && (
+                    <div className="max-h-80 overflow-y-auto">
+                      {searchResults.length === 0 ? <div className="p-4 text-sm text-ink-500 text-center">No results found.</div> :
+                        searchResults.map(p => {
+                          const author = loadDB().users.find(u => u.id === p.authorId);
+                          return (
+                            <button key={p.id} onClick={() => { navigate('post', { id: p.id }); setSearchOpen(false); setSearchQuery(''); }} className="w-full text-left p-3 hover:bg-ink-100 dark:hover:bg-ink-700 rounded-lg flex gap-3">
+                              <img src={p.cover} alt="" className="w-12 h-12 object-cover rounded-md flex-shrink-0" />
+                              <div className="min-w-0">
+                                <div className="font-medium text-sm truncate">{p.title}</div>
+                                <div className="text-xs text-ink-500 truncate">{author?.name} · {p.readTime} min read</div>
+                              </div>
+                            </button>
+                          );
+                        })
+                      }
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} className="p-2 rounded-md text-ink-600 dark:text-ink-300 hover:bg-ink-100 dark:hover:bg-ink-800 transition-colors">
+              {theme === 'light' ? <Icon name="moon" /> : <Icon name="sun" />}
+            </button>
+
+            {currentUser ? (
+              <div className="relative" ref={userMenuRef}>
+                <button onClick={() => setUserMenuOpen(!userMenuOpen)} className="flex items-center gap-2 p-1 rounded-full hover:ring-2 hover:ring-ink-300 dark:hover:ring-ink-600 transition-all">
+                  <Avatar user={currentUser} size="sm" />
+                </button>
+                {userMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-64 bg-white dark:bg-ink-800 rounded-xl shadow-2xl border border-ink-200 dark:border-ink-700 py-2 animate-fade-in">
+                    <div className="px-4 py-3 border-b border-ink-200 dark:border-ink-700">
+                      <div className="font-medium text-sm">{currentUser.name}</div>
+                      <div className="text-xs text-ink-500 truncate">{currentUser.email}</div>
+                      <div className="mt-1.5 inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-ink-100 dark:bg-ink-700 capitalize">{currentUser.role === 'admin' && <Icon name="shield" className="w-3 h-3" />}{currentUser.role}</div>
+                    </div>
+                    <button onClick={() => { navigate('profile', { id: currentUser.id }); setUserMenuOpen(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-ink-100 dark:hover:bg-ink-700 flex items-center gap-2"><Icon name="user" className="w-4 h-4" />Your Profile</button>
+                    <button onClick={() => { navigate('editor'); setUserMenuOpen(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-ink-100 dark:hover:bg-ink-700 flex items-center gap-2"><Icon name="edit" className="w-4 h-4" />New Post</button>
+                    <button onClick={() => { navigate('drafts'); setUserMenuOpen(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-ink-100 dark:hover:bg-ink-700 flex items-center gap-2"><Icon name="bookmark" className="w-4 h-4" />Your Drafts</button>
+                    <div className="border-t border-ink-200 dark:border-ink-700 my-1"></div>
+                    <button onClick={() => { logout(); setUserMenuOpen(false); }} className="w-full text-left px-4 py-2 text-sm hover:bg-ink-100 dark:hover:bg-ink-700 text-red-600">Sign out</button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Button variant="ghost" size="sm" onClick={() => navigate('login')}>Sign in</Button>
+                <Button size="sm" onClick={() => navigate('signup')}>Get started</Button>
+              </div>
+            )}
+
+            <button onClick={() => setMenuOpen(!menuOpen)} className="md:hidden p-2 rounded-md text-ink-600 dark:text-ink-300">
+              <Icon name={menuOpen ? "x" : "menu"} />
+            </button>
+          </div>
+        </div>
+
+        {menuOpen && (
+          <div className="md:hidden py-3 border-t border-ink-200 dark:border-ink-800 animate-fade-in">
+            <button onClick={() => { navigate('home'); setMenuOpen(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-md hover:bg-ink-100 dark:hover:bg-ink-800">Home</button>
+            {currentUser && <button onClick={() => { navigate('drafts'); setMenuOpen(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-md hover:bg-ink-100 dark:hover:bg-ink-800">Your Drafts</button>}
+            {currentUser?.role === 'admin' && <button onClick={() => { navigate('admin'); setMenuOpen(false); }} className="block w-full text-left px-3 py-2 text-sm rounded-md hover:bg-ink-100 dark:hover:bg-ink-800">Admin</button>}
+          </div>
+        )}
+      </div>
+    </header>
+  );
+}
+
+/* =====================================================
+   HOME VIEW — Feed with categories, search, pagination
+===================================================== */
+function HomeView({ db, navigate, togglePostLike }) {
+  const { currentUser } = useContext(AuthContext);
+  const [activeCategory, setActiveCategory] = useState('All');
+  const [sort, setSort] = useState('latest');
+  const [page, setPage] = useState(1);
+  const PER_PAGE = 4;
+
+  const categories = useMemo(() => ['All', ...new Set(db.posts.filter(p => p.status === 'published').map(p => p.category))], [db.posts]);
+  const trendingTags = useMemo(() => {
+    const counts = {};
+    db.posts.filter(p => p.status === 'published').forEach(p => p.tags.forEach(t => counts[t] = (counts[t] || 0) + 1));
+    return Object.entries(counts).sort((a,b) => b[1] - a[1]).slice(0, 8);
+  }, [db.posts]);
+
+  const filtered = useMemo(() => {
+    let posts = db.posts.filter(p => p.status === 'published');
+    if (activeCategory !== 'All') posts = posts.filter(p => p.category === activeCategory);
+    if (sort === 'latest') posts = [...posts].sort((a,b) => b.createdAt - a.createdAt);
+    if (sort === 'popular') posts = [...posts].sort((a,b) => b.likes.length - a.likes.length);
+    if (sort === 'trending') posts = [...posts].sort((a,b) => (b.likes.length + b.comments.length * 0.5) - (a.likes.length + a.comments.length * 0.5));
+    return posts;
+  }, [db.posts, activeCategory, sort]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+  const visible = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  const featured = filtered[0];
+  const rest = visible.slice(1);
+
+  useEffect(() => { setPage(1); }, [activeCategory, sort]);
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 animate-fade-in">
+      {/* HERO */}
+      {page === 1 && activeCategory === 'All' && featured && (
+        <section className="mb-12 grid md:grid-cols-2 gap-8 items-center bg-gradient-to-br from-ink-100 to-ink-200 dark:from-ink-800 dark:to-ink-700 rounded-2xl overflow-hidden p-6 md:p-10">
+          <div className="order-2 md:order-1">
+            <div className="inline-flex items-center gap-2 text-xs font-medium px-3 py-1 rounded-full bg-ink-900/10 dark:bg-ink-50/10 mb-4">
+              <Icon name="sparkles" className="w-3 h-3" /> Featured story
+            </div>
+            <h1 className="font-serif text-4xl md:text-5xl font-bold leading-tight mb-4 tracking-tight">{featured.title}</h1>
+            <p className="text-ink-600 dark:text-ink-300 text-lg mb-6 leading-relaxed">{featured.subtitle}</p>
+            <div className="flex items-center gap-3 mb-6">
+              <Avatar user={db.users.find(u => u.id === featured.authorId)} size="sm" />
+              <div className="text-sm">
+                <div className="font-medium">{db.users.find(u => u.id === featured.authorId)?.name}</div>
+                <div className="text-ink-500 text-xs">{formatTime(featured.createdAt)} · {featured.readTime} min read</div>
+              </div>
+            </div>
+            <Button onClick={() => navigate('post', { id: featured.id })}>
+              Read story <Icon name="arrow" className="w-4 h-4" />
+            </Button>
+          </div>
+          <div className="order-1 md:order-2 aspect-[4/3] md:aspect-square overflow-hidden rounded-xl">
+            <img src={featured.cover} alt="" className="w-full h-full object-cover hover:scale-105 transition-transform duration-700" />
+          </div>
+        </section>
+      )}
+
+      {/* CATEGORIES & SORT */}
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pb-1 -mx-1 px-1">
+          {categories.map(c => (
+            <button key={c} onClick={() => setActiveCategory(c)} className={`px-4 py-1.5 text-sm rounded-full whitespace-nowrap font-medium transition-all ${activeCategory === c ? 'bg-ink-900 dark:bg-ink-50 text-ink-50 dark:text-ink-900' : 'bg-ink-100 dark:bg-ink-800 text-ink-700 dark:text-ink-200 hover:bg-ink-200 dark:hover:bg-ink-700'}`}>{c}</button>
+          ))}
+        </div>
+        <select value={sort} onChange={e => setSort(e.target.value)} className="text-sm bg-ink-100 dark:bg-ink-800 border-0 rounded-md px-3 py-1.5 font-medium ring-focus">
+          <option value="latest">Latest</option>
+          <option value="popular">Most Liked</option>
+          <option value="trending">Trending</option>
+        </select>
+      </div>
+
+      <div className="grid lg:grid-cols-3 gap-8">
+        {/* POSTS GRID */}
+        <div className="lg:col-span-2 space-y-6">
+          {visible.length === 0 ? (
+            <div className="text-center py-20 text-ink-500">
+              <Icon name="feather" className="w-12 h-12 mx-auto mb-3 opacity-40" />
+              <p>No stories yet. {currentUser && <button onClick={() => navigate('editor')} className="underline">Write the first one.</button>}</p>
+            </div>
+          ) : (
+            <>
+              {(page === 1 && activeCategory === 'All' ? rest : visible).map((p, i) => (
+                <PostCard key={p.id} post={p} db={db} navigate={navigate} togglePostLike={togglePostLike} featured={i === 0 && rest.length > 0} />
+              ))}
+            </>
+          )}
+
+          {/* PAGINATION */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-center gap-2 pt-6">
+              <Button variant="outline" size="sm" disabled={page === 1} onClick={() => setPage(p => p - 1)}>Previous</Button>
+              <div className="flex items-center gap-1">
+                {Array.from({ length: totalPages }).map((_, i) => (
+                  <button key={i} onClick={() => setPage(i + 1)} className={`w-9 h-9 rounded-md text-sm font-medium transition-colors ${page === i + 1 ? 'bg-ink-900 dark:bg-ink-50 text-ink-50 dark:text-ink-900' : 'hover:bg-ink-100 dark:hover:bg-ink-800'}`}>{i + 1}</button>
+                ))}
+              </div>
+              <Button variant="outline" size="sm" disabled={page === totalPages} onClick={() => setPage(p => p + 1)}>Next</Button>
+            </div>
+          )}
+        </div>
+
+        {/* SIDEBAR */}
+        <aside className="space-y-6">
+          {currentUser && (
+            <div className="bg-gradient-to-br from-ink-900 to-ink-700 dark:from-ink-50 dark:to-ink-200 text-ink-50 dark:text-ink-900 rounded-2xl p-6">
+              <Icon name="sparkles" className="w-6 h-6 mb-3" />
+              <h3 className="font-serif text-xl font-bold mb-2">Got a story to tell?</h3>
+              <p className="text-sm opacity-80 mb-4">Share your ideas with thousands of readers on Inkwell.</p>
+              <Button onClick={() => navigate('editor')} variant="secondary" className="w-full">Start writing →</Button>
+            </div>
+          )}
+
+          <div className="bg-ink-100 dark:bg-ink-800 rounded-2xl p-6">
+            <h3 className="font-serif text-lg font-bold mb-4 flex items-center gap-2"><Icon name="sparkles" className="w-4 h-4" /> Trending tags</h3>
+            <div className="flex flex-wrap gap-2">
+              {trendingTags.map(([tag, count]) => (
+                <span key={tag} className="text-xs px-3 py-1.5 rounded-full bg-white dark:bg-ink-700 border border-ink-200 dark:border-ink-600 font-medium">
+                  #{tag} <span className="text-ink-400 ml-1">{count}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-ink-100 dark:bg-ink-800 rounded-2xl p-6">
+            <h3 className="font-serif text-lg font-bold mb-4">Top writers</h3>
+            <div className="space-y-3">
+              {db.users.slice(0, 4).map(u => {
+                const postCount = db.posts.filter(p => p.authorId === u.id && p.status === 'published').length;
+                return (
+                  <button key={u.id} onClick={() => navigate('profile', { id: u.id })} className="w-full flex items-center gap-3 hover:bg-white dark:hover:bg-ink-700 p-2 rounded-lg transition-colors -mx-2">
+                    <Avatar user={u} size="sm" />
+                    <div className="flex-1 text-left min-w-0">
+                      <div className="text-sm font-medium truncate">{u.name}</div>
+                      <div className="text-xs text-ink-500 truncate">{postCount} {postCount === 1 ? 'story' : 'stories'}</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function PostCard({ post, db, navigate, togglePostLike, featured = false }) {
+  const { currentUser } = useContext(AuthContext);
+  const author = db.users.find(u => u.id === post.authorId);
+  const commentCount = db.comments.filter(c => c.postId === post.id).length;
+  const isLiked = currentUser && post.likes.includes(currentUser.id);
+
+  return (
+    <article className={`group bg-white dark:bg-ink-800 rounded-2xl overflow-hidden border border-ink-200 dark:border-ink-700 hover:border-ink-300 dark:hover:border-ink-600 transition-all hover:shadow-xl ${featured ? 'md:grid md:grid-cols-2' : ''}`}>
+      <div className={`relative overflow-hidden cursor-pointer ${featured ? 'aspect-[4/3] md:aspect-auto' : 'aspect-[16/9]'}`} onClick={() => navigate('post', { id: post.id })}>
+        <img src={post.cover} alt="" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+        <div className="absolute top-3 left-3">
+          <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-white/90 dark:bg-ink-900/90 backdrop-blur">{post.category}</span>
+        </div>
+      </div>
+      <div className="p-6">
+        <div className="flex items-center gap-2 mb-3 text-xs text-ink-500">
+          <span>{formatTime(post.createdAt)}</span>
+          <span className="dot bg-ink-300 dark:bg-ink-600"></span>
+          <span className="flex items-center gap-1"><Icon name="clock" className="w-3 h-3" />{post.readTime} min</span>
+        </div>
+        <h2 className={`font-serif font-bold leading-tight mb-2 group-hover:text-ink-600 dark:group-hover:text-ink-300 transition-colors cursor-pointer ${featured ? 'text-3xl' : 'text-2xl'}`} onClick={() => navigate('post', { id: post.id })}>
+          {post.title}
+        </h2>
+        <p className="text-ink-600 dark:text-ink-300 mb-4 line-clamp-2">{post.subtitle}</p>
+        <div className="flex flex-wrap gap-1.5 mb-4">
+          {post.tags.slice(0, 3).map(t => <span key={t} className="text-xs text-ink-500 dark:text-ink-400">#{t}</span>)}
+        </div>
+        <div className="flex items-center justify-between">
+          <button onClick={() => navigate('profile', { id: author.id })} className="flex items-center gap-2 hover:opacity-80">
+            <Avatar user={author} size="sm" />
+            <span className="text-sm font-medium">{author?.name}</span>
+          </button>
+          <div className="flex items-center gap-3 text-sm text-ink-500">
+            <button onClick={() => togglePostLike(post.id)} className={`flex items-center gap-1 transition-colors hover:text-red-500 ${isLiked ? 'text-red-500' : ''}`}>
+              <Icon name="heart" className={`w-4 h-4 ${isLiked ? 'fill-current' : ''}`} />
+              {post.likes.length}
+            </button>
+            <span className="flex items-center gap-1"><Icon name="comment" className="w-4 h-4" />{commentCount}</span>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/* =====================================================
+   POST VIEW — Detail + Nested Comments
+===================================================== */
+function PostView({ db, postId, navigate, togglePostLike, addComment, deleteComment, toggleCommentLike, deletePost }) {
+  const { currentUser, can } = useContext(AuthContext);
+  const post = db.posts.find(p => p.id === postId);
+  const author = db.users.find(u => u.id === post?.authorId);
+  const [commentText, setCommentText] = useState('');
+  const [replyTo, setReplyTo] = useState(null);
+  const [replyText, setReplyText] = useState('');
+  const [commentsToShow, setCommentsToShow] = useState(5);
+
+  if (!post) {
+    return <div className="max-w-3xl mx-auto px-4 py-20 text-center">
+      <h2 className="text-2xl font-serif font-bold mb-2">Story not found</h2>
+      <Button onClick={() => navigate('home')} className="mt-4">Go home</Button>
+    </div>;
+  }
+
+  const allComments = db.comments.filter(c => c.postId === post.id);
+  const rootComments = allComments.filter(c => !c.parentId).sort((a, b) => b.createdAt - a.createdAt);
+  const childMap = allComments.reduce((acc, c) => { if (c.parentId) { (acc[c.parentId] = acc[c.parentId] || []).push(c); } return acc; }, {});
+  Object.values(childMap).forEach(arr => arr.sort((a, b) => a.createdAt - b.createdAt));
+
+  const isLiked = currentUser && post.likes.includes(currentUser.id);
+  const canEdit = currentUser && (currentUser.id === post.authorId || currentUser.role === 'admin');
+
+  const handleSubmitComment = (e) => {
+    e.preventDefault();
+    if (!commentText.trim()) return;
+    addComment(post.id, commentText);
+    setCommentText('');
+  };
+  const handleSubmitReply = (parentId) => {
+    if (!replyText.trim()) return;
+    addComment(post.id, replyText, parentId);
+    setReplyText('');
+    setReplyTo(null);
+  };
+
+  const renderBlocks = (blocks) => blocks.map((b, i) => {
+    if (b.type === 'p') return <p key={i}>{b.text}</p>;
+    if (b.type === 'h2') return <h2 key={i}>{b.text}</h2>;
+    if (b.type === 'h3') return <h3 key={i}>{b.text}</h3>;
+    if (b.type === 'quote') return <blockquote key={i}>{b.text}</blockquote>;
+    if (b.type === 'code') return <pre key={i}><code>{b.text}</code></pre>;
+    return null;
+  });
+
+  const renderComment = (c, depth = 0) => {
+    const cAuthor = db.users.find(u => u.id === c.authorId);
+    const cIsLiked = currentUser && c.likes.includes(currentUser.id);
+    const canDelete = currentUser && (currentUser.id === c.authorId || currentUser.role === 'admin');
+    const children = childMap[c.id] || [];
+    return (
+      <div key={c.id} className={`${depth > 0 ? 'ml-6 md:ml-12 mt-4' : 'mt-6'} animate-slide-up`}>
+        <div className="flex gap-3">
+          <Avatar user={cAuthor} size="sm" />
+          <div className="flex-1 min-w-0">
+            <div className="bg-ink-100 dark:bg-ink-800 rounded-2xl px-4 py-3">
+              <div className="flex items-center gap-2 mb-1">
+                <button onClick={() => navigate('profile', { id: cAuthor.id })} className="font-medium text-sm hover:underline">{cAuthor?.name}</button>
+                {cAuthor?.role === 'admin' && <span className="text-xs px-1.5 py-0.5 rounded bg-ink-900 dark:bg-ink-50 text-ink-50 dark:text-ink-900">admin</span>}
+                <span className="text-xs text-ink-500">{formatTime(c.createdAt)}</span>
+              </div>
+              <p className="text-sm leading-relaxed whitespace-pre-wrap">{c.text}</p>
+            </div>
+            <div className="flex items-center gap-4 mt-1.5 ml-2 text-xs text-ink-500">
+              <button onClick={() => toggleCommentLike(c.id)} className={`flex items-center gap-1 hover:text-red-500 ${cIsLiked ? 'text-red-500' : ''}`}>
+                <Icon name="heart" className={`w-3.5 h-3.5 ${cIsLiked ? 'fill-current' : ''}`} />{c.likes.length}
+              </button>
+              {currentUser && (
+                <button onClick={() => setReplyTo(replyTo === c.id ? null : c.id)} className="flex items-center gap-1 hover:text-ink-900 dark:hover:text-ink-50">
+                  <Icon name="reply" className="w-3.5 h-3.5" />Reply
+                </button>
+              )}
+              {canDelete && <button onClick={() => deleteComment(c.id)} className="flex items-center gap-1 hover:text-red-500"><Icon name="trash" className="w-3.5 h-3.5" />Delete</button>}
+            </div>
+            {replyTo === c.id && (
+              <div className="mt-3 ml-2">
+                <textarea autoFocus value={replyText} onChange={e => setReplyText(e.target.value)} placeholder={`Reply to ${cAuthor?.name.split(' ')[0]}...`} className="w-full bg-ink-100 dark:bg-ink-800 rounded-lg p-3 text-sm outline-none ring-focus resize-none" rows="2" />
+                <div className="flex justify-end gap-2 mt-2">
+                  <Button variant="ghost" size="sm" onClick={() => { setReplyTo(null); setReplyText(''); }}>Cancel</Button>
+                  <Button size="sm" onClick={() => handleSubmitReply(c.id)}>Reply</Button>
+                </div>
+              </div>
+            )}
+            {children.map(child => renderComment(child, depth + 1))}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="animate-fade-in">
+      {/* COVER */}
+      <div className="relative h-64 md:h-96 overflow-hidden">
+        <img src={post.cover} alt="" className="w-full h-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-t from-ink-900/80 to-transparent"></div>
+        <div className="absolute bottom-0 left-0 right-0 max-w-3xl mx-auto px-4 sm:px-6 pb-8">
+          <button onClick={() => navigate('home')} className="inline-flex items-center gap-1 text-ink-100 text-sm mb-4 hover:underline">
+            <Icon name="arrow" className="w-3.5 h-3.5 rotate-180" /> Back
+          </button>
+          <div className="flex flex-wrap gap-2 mb-3">
+            <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-ink-50/90 text-ink-900">{post.category}</span>
+            {post.tags.map(t => <span key={t} className="text-xs font-medium px-2.5 py-1 rounded-full bg-ink-50/20 text-ink-50 backdrop-blur">#{t}</span>)}
+          </div>
+          <h1 className="font-serif text-3xl md:text-5xl font-bold text-ink-50 leading-tight mb-3 tracking-tight">{post.title}</h1>
+          {post.subtitle && <p className="text-ink-200 text-lg md:text-xl">{post.subtitle}</p>}
+        </div>
+      </div>
+
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10">
+        {/* AUTHOR BAR */}
+        <div className="flex items-center justify-between pb-6 mb-8 border-b border-ink-200 dark:border-ink-800">
+          <button onClick={() => navigate('profile', { id: author.id })} className="flex items-center gap-3 hover:opacity-80">
+            <Avatar user={author} size="md" />
+            <div className="text-left">
+              <div className="font-medium">{author?.name}</div>
+              <div className="text-sm text-ink-500">{formatTime(post.createdAt)} · {post.readTime} min read</div>
+            </div>
+          </button>
+          {canEdit && (
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={() => navigate('editor', { id: post.id })}><Icon name="edit" className="w-3.5 h-3.5" />Edit</Button>
+              <Button variant="outline" size="sm" onClick={() => { if (confirm('Delete this post?')) { deletePost(post.id); navigate('home'); } }}><Icon name="trash" className="w-3.5 h-3.5" /></Button>
+            </div>
+          )}
+        </div>
+
+        {/* ARTICLE */}
+        <article className="prose-ink text-lg text-ink-800 dark:text-ink-100">
+          {renderBlocks(post.blocks)}
+        </article>
+
+        {/* LIKE & SHARE */}
+        <div className="flex items-center justify-between mt-12 pt-8 border-t border-ink-200 dark:border-ink-800">
+          <button onClick={() => togglePostLike(post.id)} className={`flex items-center gap-2 px-5 py-2.5 rounded-full border-2 transition-all ${isLiked ? 'border-red-500 bg-red-50 dark:bg-red-950 text-red-500' : 'border-ink-300 dark:border-ink-700 hover:border-ink-900 dark:hover:border-ink-50'}`}>
+            <Icon name="heart" className={`w-4 h-4 ${isLiked ? 'fill-current' : ''}`} />
+            <span className="text-sm font-medium">{post.likes.length} {post.likes.length === 1 ? 'like' : 'likes'}</span>
+          </button>
+          <div className="text-sm text-ink-500">{allComments.length} {allComments.length === 1 ? 'comment' : 'comments'}</div>
+        </div>
+
+        {/* COMMENTS */}
+        <section className="mt-12">
+          <h3 className="font-serif text-2xl font-bold mb-6">Discussion</h3>
+
+          {currentUser ? (
+            <form onSubmit={handleSubmitComment} className="flex gap-3 mb-8">
+              <Avatar user={currentUser} size="sm" />
+              <div className="flex-1">
+                <textarea value={commentText} onChange={e => setCommentText(e.target.value)} placeholder="Share your thoughts..." className="w-full bg-ink-100 dark:bg-ink-800 rounded-lg p-3 text-sm outline-none ring-focus resize-none" rows="3" />
+                <div className="flex justify-end mt-2">
+                  <Button size="sm" type="submit" disabled={!commentText.trim()}>
+                    <Icon name="send" className="w-3.5 h-3.5" />Comment
+                  </Button>
+                </div>
+              </div>
+            </form>
+          ) : (
+            <div className="bg-ink-100 dark:bg-ink-800 rounded-2xl p-6 text-center mb-8">
+              <p className="text-sm text-ink-600 dark:text-ink-300 mb-3">Sign in to join the discussion.</p>
+              <Button size="sm" onClick={() => navigate('login')}>Sign in</Button>
+            </div>
+          )}
+
+          {rootComments.length === 0 ? (
+            <div className="text-center py-10 text-ink-500">
+              <Icon name="comment" className="w-8 h-8 mx-auto mb-2 opacity-40" />
+              <p className="text-sm">No comments yet. Start the conversation.</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {rootComments.slice(0, commentsToShow).map(c => renderComment(c))}
+              {rootComments.length > commentsToShow && (
+                <div className="text-center pt-4">
+                  <Button variant="outline" size="sm" onClick={() => setCommentsToShow(s => s + 5)}>
+                    Load more comments
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+/* =====================================================
+   EDITOR VIEW — Rich content editor (block-based)
+===================================================== */
+function EditorView({ db, navigate, createPost, updatePost, postId }) {
+  const { currentUser, can } = useContext(AuthContext);
+  const { addToast } = useContext(ToastContext);
+  const editing = postId ? db.posts.find(p => p.id === postId) : null;
+
+  useEffect(() => {
+    if (!currentUser) { navigate('login'); return; }
+    if (editing && currentUser.id !== editing.authorId && currentUser.role !== 'admin') {
+      addToast('You can only edit your own posts.', 'error');
+      navigate('home');
+    }
+  }, [currentUser, editing]);
+
+  const [title, setTitle] = useState(editing?.title || '');
+  const [subtitle, setSubtitle] = useState(editing?.subtitle || '');
+  const [cover, setCover] = useState(editing?.cover || '');
+  const [category, setCategory] = useState(editing?.category || 'Essays');
+  const [tagsInput, setTagsInput] = useState(editing?.tags.join(', ') || '');
+  const [blocks, setBlocks] = useState(editing?.blocks || [{ type: 'p', text: '' }]);
+  const editorRefs = useRef({});
+
+  if (!currentUser) return null;
+
+  const insertBlock = (type, index) => {
+    const newBlock = { type, text: type === 'h2' ? 'New section' : '' };
+    const newBlocks = [...blocks];
+    newBlocks.splice(index + 1, 0, newBlock);
+    setBlocks(newBlocks);
+    setTimeout(() => {
+      const ref = editorRefs.current[index + 1];
+      if (ref) ref.focus();
+    }, 50);
+  };
+  const updateBlock = (index, text) => {
+    setBlocks(blocks.map((b, i) => i === index ? { ...b, text } : b));
+  };
+  const changeBlockType = (index, type) => {
+    setBlocks(blocks.map((b, i) => i === index ? { ...b, type, text: b.text } : b));
+  };
+  const removeBlock = (index) => {
+    if (blocks.length === 1) return;
+    setBlocks(blocks.filter((_, i) => i !== index));
+  };
+  const moveBlock = (index, dir) => {
+    const newIndex = index + dir;
+    if (newIndex < 0 || newIndex >= blocks.length) return;
+    const newBlocks = [...blocks];
+    [newBlocks[index], newBlocks[newIndex]] = [newBlocks[newIndex], newBlocks[index]];
+    setBlocks(newBlocks);
+  };
+
+  const handleSave = (status) => {
+    if (!title.trim()) { addToast('Please add a title.', 'error'); return; }
+    const tags = tagsInput.split(',').map(t => t.trim().replace(/^#/, '').toLowerCase()).filter(Boolean);
+    if (editing) {
+      updatePost(editing.id, { title, subtitle, cover, category, tags, blocks, status });
+      addToast(status === 'published' ? 'Post published!' : 'Draft saved.', 'success');
+    } else {
+      const post = createPost({ title, subtitle, cover, category, tags, blocks, status });
+      addToast(status === 'published' ? 'Post published!' : 'Draft saved.', 'success');
+      navigate('post', { id: post.id });
+      return;
+    }
+    if (status === 'published' && editing) navigate('post', { id: editing.id });
+  };
+
+  return (
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 animate-fade-in">
+      <div className="flex items-center justify-between mb-6">
+        <button onClick={() => navigate(editing ? 'post' : 'home', editing ? { id: editing.id } : {})} className="text-sm text-ink-500 hover:text-ink-900 dark:hover:text-ink-50">← Cancel</button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => handleSave('draft')}>Save draft</Button>
+          <Button size="sm" onClick={() => handleSave('published')}>
+            <Icon name="send" className="w-3.5 h-3.5" />Publish
+          </Button>
+        </div>
+      </div>
+
+      {/* COVER */}
+      <div className="mb-4">
+        <label className="text-xs font-medium text-ink-500 mb-1 block">Cover image URL</label>
+        <input value={cover} onChange={e => setCover(e.target.value)} placeholder="https://..." className="w-full bg-transparent border-b border-ink-200 dark:border-ink-700 py-2 text-sm outline-none ring-focus" />
+        {cover && <div className="mt-3 aspect-[16/9] overflow-hidden rounded-xl"><img src={cover} alt="" className="w-full h-full object-cover" /></div>}
+      </div>
+
+      <input value={title} onChange={e => setTitle(e.target.value)} placeholder="Your story title..." className="w-full font-serif text-4xl md:text-5xl font-bold tracking-tight bg-transparent border-0 outline-none ring-focus placeholder-ink-300 dark:placeholder-ink-600 mb-2" />
+      <input value={subtitle} onChange={e => setSubtitle(e.target.value)} placeholder="A short subtitle..." className="w-full text-lg text-ink-500 bg-transparent border-0 outline-none ring-focus placeholder-ink-300 dark:placeholder-ink-600 mb-6" />
+
+      <div className="flex flex-wrap gap-3 mb-8 pb-6 border-b border-ink-200 dark:border-ink-800">
+        <select value={category} onChange={e => setCategory(e.target.value)} className="text-sm bg-ink-100 dark:bg-ink-800 border-0 rounded-md px-3 py-1.5 ring-focus">
+          {['Essays', 'Engineering', 'Design', 'Product', 'Culture'].map(c => <option key={c}>{c}</option>)}
+        </select>
+        <input value={tagsInput} onChange={e => setTagsInput(e.target.value)} placeholder="tags, separated, by, commas" className="flex-1 min-w-[200px] text-sm bg-ink-100 dark:bg-ink-800 border-0 rounded-md px-3 py-1.5 ring-focus" />
+      </div>
+
+      {/* BLOCKS */}
+      <div className="space-y-3">
+        {blocks.map((b, i) => (
+          <div key={i} className="group relative">
+            <div className="absolute -left-12 top-1 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col gap-1">
+              <button onClick={() => moveBlock(i, -1)} className="p-1 text-ink-400 hover:text-ink-900 dark:hover:text-ink-50 text-xs">▲</button>
+              <button onClick={() => moveBlock(i, 1)} className="p-1 text-ink-400 hover:text-ink-900 dark:hover:text-ink-50 text-xs">▼</button>
+              <button onClick={() => removeBlock(i)} className="p-1 text-ink-400 hover:text-red-500"><Icon name="trash" className="w-3 h-3" /></button>
+            </div>
+            <BlockEditor block={b} index={i} onChange={updateBlock} editorRef={el => editorRefs.current[i] = el} />
+            <div className="opacity-0 group-hover:opacity-100 transition-opacity flex gap-1 mt-1 ml-2">
+              <button onClick={() => insertBlock('p', i)} className="text-xs px-2 py-1 rounded bg-ink-100 dark:bg-ink-800 hover:bg-ink-200 dark:hover:bg-ink-700">+ Text</button>
+              <button onClick={() => insertBlock('h2', i)} className="text-xs px-2 py-1 rounded bg-ink-100 dark:bg-ink-800 hover:bg-ink-200 dark:hover:bg-ink-700">+ Heading</button>
+              <button onClick={() => insertBlock('quote', i)} className="text-xs px-2 py-1 rounded bg-ink-100 dark:bg-ink-800 hover:bg-ink-200 dark:hover:bg-ink-700">+ Quote</button>
+              <button onClick={() => insertBlock('code', i)} className="text-xs px-2 py-1 rounded bg-ink-100 dark:bg-ink-800 hover:bg-ink-200 dark:hover:bg-ink-700">+ Code</button>
+              {b.type !== 'p' && <button onClick={() => changeBlockType(i, 'p')} className="text-xs px-2 py-1 rounded bg-ink-100 dark:bg-ink-800 hover:bg-ink-200 dark:hover:bg-ink-700">Make paragraph</button>}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-8 pt-6 border-t border-ink-200 dark:border-ink-800">
+        <button onClick={() => insertBlock('p', blocks.length - 1)} className="text-sm text-ink-500 hover:text-ink-900 dark:hover:text-ink-50 flex items-center gap-1">
+          <Icon name="edit" className="w-3.5 h-3.5" /> Add block
+        </button>
+      </div>
+
+      <div className="sticky bottom-4 mt-12 flex items-center justify-end gap-2 bg-ink-50/80 dark:bg-ink-900/80 glass p-3 rounded-xl border border-ink-200 dark:border-ink-800">
+        <span className="text-xs text-ink-500 mr-auto">{blocks.reduce((acc, b) => acc + (b.text || '').split(/\s+/).filter(Boolean).length, 0)} words</span>
+        <Button variant="outline" size="sm" onClick={() => handleSave('draft')}>Save draft</Button>
+        <Button size="sm" onClick={() => handleSave('published')}>Publish</Button>
+      </div>
+    </div>
+  );
+}
+
+function BlockEditor({ block, index, onChange, editorRef }) {
+  if (block.type === 'h2') {
+    return <input ref={editorRef} value={block.text} onChange={e => onChange(index, e.target.value)} placeholder="Heading..." className="w-full font-serif text-2xl font-bold bg-transparent border-0 outline-none ring-focus placeholder-ink-300 dark:placeholder-ink-600" />;
+  }
+  if (block.type === 'h3') {
+    return <input ref={editorRef} value={block.text} onChange={e => onChange(index, e.target.value)} placeholder="Subheading..." className="w-full font-serif text-xl font-semibold bg-transparent border-0 outline-none ring-focus placeholder-ink-300 dark:placeholder-ink-600" />;
+  }
+  if (block.type === 'quote') {
+    return <textarea ref={editorRef} value={block.text} onChange={e => onChange(index, e.target.value)} placeholder="A thoughtful quote..." rows="2" className="w-full italic text-lg border-l-4 border-ink-400 pl-4 bg-transparent border-0 outline-none ring-focus placeholder-ink-300 dark:placeholder-ink-600 resize-none" />;
+  }
+  if (block.type === 'code') {
+    return <textarea ref={editorRef} value={block.text} onChange={e => onChange(index, e.target.value)} placeholder="// code..." rows="4" className="w-full font-mono text-sm bg-ink-100 dark:bg-ink-800 rounded-lg p-3 outline-none ring-focus placeholder-ink-400 resize-none" />;
+  }
+  return <textarea ref={editorRef} value={block.text} onChange={e => onChange(index, e.target.value)} placeholder="Tell your story..." rows="1" className="w-full bg-transparent border-0 outline-none ring-focus placeholder-ink-300 dark:placeholder-ink-600 resize-none overflow-hidden" onInput={(e) => { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; }} />;
+}
+
+/* =====================================================
+   PROFILE VIEW
+===================================================== */
+function ProfileView({ db, userId, navigate, togglePostLike }) {
+  const { currentUser } = useContext(AuthContext);
+  const user = db.users.find(u => u.id === userId);
+  const isOwn = currentUser?.id === userId;
+  const userPosts = db.posts.filter(p => p.authorId === userId && p.status === 'published');
+  const totalLikes = userPosts.reduce((acc, p) => acc + p.likes.length, 0);
+  const totalComments = db.comments.filter(c => c.authorId === userId).length;
+
+  if (!user) return <div className="max-w-3xl mx-auto p-10 text-center">User not found.</div>;
+
+  return (
+    <div className="animate-fade-in">
+      <div className="bg-gradient-to-br from-ink-100 to-ink-200 dark:from-ink-800 dark:to-ink-700">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12">
+          <div className="flex flex-col md:flex-row items-center md:items-start gap-6">
+            <Avatar user={user} size="xl" />
+            <div className="flex-1 text-center md:text-left">
+              <div className="flex items-center justify-center md:justify-start gap-2 mb-2">
+                <h1 className="font-serif text-3xl font-bold">{user.name}</h1>
+                {user.role === 'admin' && <span className="text-xs px-2 py-0.5 rounded-full bg-ink-900 dark:bg-ink-50 text-ink-50 dark:text-ink-900 flex items-center gap-1"><Icon name="shield" className="w-3 h-3" />admin</span>}
+              </div>
+              <p className="text-ink-600 dark:text-ink-300 mb-4 max-w-xl">{user.bio || 'No bio yet.'}</p>
+              <div className="flex flex-wrap items-center justify-center md:justify-start gap-6 text-sm">
+                <div><span className="font-bold">{userPosts.length}</span> <span className="text-ink-500">stories</span></div>
+                <div><span className="font-bold">{totalLikes}</span> <span className="text-ink-500">likes received</span></div>
+                <div><span className="font-bold">{totalComments}</span> <span className="text-ink-500">comments</span></div>
+              </div>
+              {isOwn && (
+                <div className="mt-6 flex gap-2 justify-center md:justify-start">
+                  <Button size="sm" onClick={() => navigate('editor')}><Icon name="edit" className="w-3.5 h-3.5" />Write new story</Button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10">
+        <h2 className="font-serif text-2xl font-bold mb-6">Published stories</h2>
+        {userPosts.length === 0 ? (
+          <div className="text-center py-16 text-ink-500">
+            <Icon name="feather" className="w-10 h-10 mx-auto mb-3 opacity-40" />
+            <p>No stories published yet.</p>
+          </div>
+        ) : (
+          <div className="grid md:grid-cols-2 gap-6">
+            {userPosts.map(p => (
+              <PostCard key={p.id} post={p} db={db} navigate={navigate} togglePostLike={togglePostLike} />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* =====================================================
+   DRAFTS VIEW
+===================================================== */
+function DraftsView({ db, navigate }) {
+  const { currentUser } = useContext(AuthContext);
+  if (!currentUser) return null;
+  const drafts = db.posts.filter(p => p.authorId === currentUser.id && p.status === 'draft');
+  const published = db.posts.filter(p => p.authorId === currentUser.id && p.status === 'published');
+  const [tab, setTab] = useState('drafts');
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 animate-fade-in">
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="font-serif text-3xl font-bold">Your Library</h1>
+        <Button onClick={() => navigate('editor')}><Icon name="edit" className="w-3.5 h-3.5" />New post</Button>
+      </div>
+      <div className="flex gap-2 mb-6 border-b border-ink-200 dark:border-ink-800">
+        <button onClick={() => setTab('drafts')} className={`px-4 py-2 text-sm font-medium border-b-2 ${tab === 'drafts' ? 'border-ink-900 dark:border-ink-50' : 'border-transparent text-ink-500'}`}>Drafts ({drafts.length})</button>
+        <button onClick={() => setTab('published')} className={`px-4 py-2 text-sm font-medium border-b-2 ${tab === 'published' ? 'border-ink-900 dark:border-ink-50' : 'border-transparent text-ink-500'}`}>Published ({published.length})</button>
+      </div>
+      <div className="space-y-3">
+        {(tab === 'drafts' ? drafts : published).length === 0 ? (
+          <div className="text-center py-20 text-ink-500 bg-ink-100 dark:bg-ink-800 rounded-2xl">
+            <Icon name="feather" className="w-10 h-10 mx-auto mb-3 opacity-40" />
+            <p>Nothing here yet.</p>
+          </div>
+        ) : (
+          (tab === 'drafts' ? drafts : published).map(p => (
+            <button key={p.id} onClick={() => navigate(tab === 'drafts' ? 'editor' : 'post', { id: p.id })} className="w-full flex items-center gap-4 p-4 bg-white dark:bg-ink-800 rounded-xl border border-ink-200 dark:border-ink-700 hover:border-ink-400 dark:hover:border-ink-500 transition-all text-left">
+              <img src={p.cover || 'https://images.unsplash.com/photo-1455390582262-044cdead277a?w=200&q=60'} alt="" className="w-20 h-20 object-cover rounded-lg flex-shrink-0" />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${p.status === 'draft' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300' : 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300'}`}>{p.status}</span>
+                  <span className="text-xs text-ink-500">{p.category}</span>
+                </div>
+                <h3 className="font-serif text-lg font-semibold truncate">{p.title || 'Untitled'}</h3>
+                <p className="text-sm text-ink-500 truncate">{p.subtitle || 'No subtitle'}</p>
+              </div>
+              <div className="text-xs text-ink-500 text-right hidden sm:block">
+                <div>{formatTime(p.createdAt)}</div>
+                <div>{p.likes.length} likes</div>
+              </div>
+            </button>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* =====================================================
+   ADMIN VIEW
+===================================================== */
+function AdminView({ db, navigate, deletePost, deleteComment }) {
+  const { currentUser, can } = useContext(AuthContext);
+  const { addToast } = useContext(ToastContext);
+  const [tab, setTab] = useState('overview');
+
+  if (!currentUser || currentUser.role !== 'admin') {
+    return <div className="max-w-3xl mx-auto p-10 text-center">
+      <Icon name="shield" className="w-12 h-12 mx-auto text-ink-300 mb-3" />
+      <h2 className="font-serif text-2xl font-bold mb-2">Access denied</h2>
+      <p className="text-ink-500 mb-4">You need admin privileges to view this page.</p>
+      <Button onClick={() => navigate('home')}>Go home</Button>
+    </div>;
+  }
+
+  const stats = {
+    users: db.users.length,
+    posts: db.posts.length,
+    published: db.posts.filter(p => p.status === 'published').length,
+    drafts: db.posts.filter(p => p.status === 'draft').length,
+    comments: db.comments.length,
+    totalLikes: db.posts.reduce((acc, p) => acc + p.likes.length, 0),
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 animate-fade-in">
+      <div className="flex items-center gap-3 mb-8">
+        <div className="w-10 h-10 rounded-lg bg-ink-900 dark:bg-ink-50 text-ink-50 dark:text-ink-900 flex items-center justify-center"><Icon name="shield" /></div>
+        <div>
+          <h1 className="font-serif text-3xl font-bold">Admin Console</h1>
+          <p className="text-sm text-ink-500">Moderate content, manage users</p>
+        </div>
+      </div>
+
+      <div className="flex gap-2 mb-6 border-b border-ink-200 dark:border-ink-800 overflow-x-auto">
+        {['overview', 'posts', 'comments', 'users'].map(t => (
+          <button key={t} onClick={() => setTab(t)} className={`px-4 py-2 text-sm font-medium border-b-2 capitalize whitespace-nowrap ${tab === t ? 'border-ink-900 dark:border-ink-50' : 'border-transparent text-ink-500'}`}>{t}</button>
+        ))}
+      </div>
+
+      {tab === 'overview' && (
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+          {[
+            { label: 'Total Users', value: stats.users, icon: 'user' },
+            { label: 'Total Posts', value: stats.posts, icon: 'feather' },
+            { label: 'Published', value: stats.published, icon: 'check' },
+            { label: 'Drafts', value: stats.drafts, icon: 'edit' },
+            { label: 'Comments', value: stats.comments, icon: 'comment' },
+            { label: 'Total Likes', value: stats.totalLikes, icon: 'heart' },
+          ].map(s => (
+            <div key={s.label} className="bg-white dark:bg-ink-800 rounded-xl p-5 border border-ink-200 dark:border-ink-700">
+              <div className="flex items-center justify-between mb-3">
+                <Icon name={s.icon} className="w-5 h-5 text-ink-400" />
+                <span className="text-3xl font-serif font-bold">{s.value}</span>
+              </div>
+              <div className="text-sm text-ink-500">{s.label}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === 'posts' && (
+        <div className="bg-white dark:bg-ink-800 rounded-xl border border-ink-200 dark:border-ink-700 overflow-hidden">
+          <table className="w-full text-sm">
+            <thead className="bg-ink-50 dark:bg-ink-900 text-left text-xs uppercase text-ink-500">
+              <tr><th className="px-4 py-3">Title</th><th className="px-4 py-3 hidden md:table-cell">Author</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 hidden md:table-cell">Likes</th><th className="px-4 py-3"></th></tr>
+            </thead>
+            <tbody>
+              {db.posts.map(p => {
+                const author = db.users.find(u => u.id === p.authorId);
+                return (
+                  <tr key={p.id} className="border-t border-ink-200 dark:border-ink-700 hover:bg-ink-50 dark:hover:bg-ink-900/50">
+                    <td className="px-4 py-3"><button onClick={() => navigate('post', { id: p.id })} className="font-medium hover:underline text-left">{p.title}</button></td>
+                    <td className="px-4 py-3 hidden md:table-cell text-ink-500">{author?.name}</td>
+                    <td className="px-4 py-3"><span className={`text-xs px-2 py-0.5 rounded-full ${p.status === 'published' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300'}`}>{p.status}</span></td>
+                    <td className="px-4 py-3 hidden md:table-cell">{p.likes.length}</td>
+                    <td className="px-4 py-3 text-right">
+                      <button onClick={() => { if (confirm('Delete this post?')) { deletePost(p.id); addToast('Post deleted.', 'info'); } }} className="text-red-500 hover:bg-red-50 dark:hover:bg-red-950 p-1.5 rounded"><Icon name="trash" className="w-3.5 h-3.5" /></button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {tab === 'comments' && (
+        <div className="space-y-2">
+          {db.comments.sort((a, b) => b.createdAt - a.createdAt).map(c => {
+            const author = db.users.find(u => u.id === c.authorId);
+            const post = db.posts.find(p => p.id === c.postId);
+            return (
+              <div key={c.id} className="flex gap-3 p-4 bg-white dark:bg-ink-800 rounded-xl border border-ink-200 dark:border-ink-700">
+                <Avatar user={author} size="sm" />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 text-xs text-ink-500 mb-1">
+                    <span className="font-medium text-ink-900 dark:text-ink-50">{author?.name}</span>
+                    <span>on</span>
+                    <button onClick={() => navigate('post', { id: c.postId })} className="hover:underline truncate">{post?.title}</button>
+                    <span>· {formatTime(c.createdAt)}</span>
+                  </div>
+                  <p className="text-sm">{c.text}</p>
+                </div>
+                <button onClick={() => { deleteComment(c.id); addToast('Comment deleted.', 'info'); }} className="text-red-500 hover:bg-red-50 dark:hover:bg-red-950 p-1.5 rounded h-fit"><Icon name="trash" className="w-3.5 h-3.5" /></button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {tab === 'users' && (
+        <div className="bg-white dark:bg-ink-800 rounded-xl border border-ink-200 dark:border-ink-700 overflow-hidden">
+          <table className="w-full text-sm">
+            <thead className="bg-ink-50 dark:bg-ink-900 text-left text-xs uppercase text-ink-500">
+              <tr><th className="px-4 py-3">User</th><th className="px-4 py-3 hidden md:table-cell">Email</th><th className="px-4 py-3">Role</th><th className="px-4 py-3 hidden md:table-cell">Posts</th></tr>
+            </thead>
+            <tbody>
+              {db.users.map(u => {
+                const postCount = db.posts.filter(p => p.authorId === u.id).length;
+                return (
+                  <tr key={u.id} className="border-t border-ink-200 dark:border-ink-700 hover:bg-ink-50 dark:hover:bg-ink-900/50">
+                    <td className="px-4 py-3"><button onClick={() => navigate('profile', { id: u.id })} className="flex items-center gap-2 hover:underline"><Avatar user={u} size="sm" />{u.name}</button></td>
+                    <td className="px-4 py-3 hidden md:table-cell text-ink-500">{u.email}</td>
+                    <td className="px-4 py-3"><span className={`text-xs px-2 py-0.5 rounded-full capitalize ${u.role === 'admin' ? 'bg-ink-900 dark:bg-ink-50 text-ink-50 dark:text-ink-900' : 'bg-ink-100 dark:bg-ink-700'}`}>{u.role}</span></td>
+                    <td className="px-4 py-3 hidden md:table-cell">{postCount}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* =====================================================
+   AUTH VIEW (Login / Signup)
+===================================================== */
+function AuthView({ mode, navigate }) {
+  const { login, signup } = useContext(AuthContext);
+  const { addToast } = useContext(ToastContext);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState(mode === 'login' ? 'ada@inkwell.dev' : '');
+  const [password, setPassword] = useState(mode === 'login' ? 'password' : '');
+  const [error, setError] = useState('');
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    setError('');
+    const result = mode === 'login' ? login(email, password) : signup({ name, email, password });
+    if (!result.ok) setError(result.error);
+    else navigate('home');
+  };
+
+  return (
+    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md">
+        <div className="text-center mb-8">
+          <div className="w-12 h-12 rounded-xl bg-ink-900 dark:bg-ink-50 text-ink-50 dark:text-ink-900 flex items-center justify-center mx-auto mb-4">
+            <Icon name="feather" className="w-6 h-6" />
+          </div>
+          <h1 className="font-serif text-3xl font-bold mb-2">{mode === 'login' ? 'Welcome back' : 'Join Inkwell'}</h1>
+          <p className="text-ink-500 text-sm">{mode === 'login' ? 'Sign in to your account to continue' : 'Create an account to start writing'}</p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="bg-white dark:bg-ink-800 rounded-2xl p-6 border border-ink-200 dark:border-ink-700 space-y-4">
+          {mode === 'signup' && (
+            <div>
+              <label className="text-xs font-medium text-ink-500 mb-1 block">Full name</label>
+              <input required value={name} onChange={e => setName(e.target.value)} placeholder="Ada Lovelace" className="w-full bg-ink-100 dark:bg-ink-900 border-0 rounded-lg px-4 py-2.5 text-sm outline-none ring-focus" />
+            </div>
+          )}
+          <div>
+            <label className="text-xs font-medium text-ink-500 mb-1 block">Email</label>
+            <input required type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" className="w-full bg-ink-100 dark:bg-ink-900 border-0 rounded-lg px-4 py-2.5 text-sm outline-none ring-focus" />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-ink-500 mb-1 block">Password</label>
+            <input required type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" className="w-full bg-ink-100 dark:bg-ink-900 border-0 rounded-lg px-4 py-2.5 text-sm outline-none ring-focus" />
+          </div>
+          {error && <div className="text-xs text-red-500 bg-red-50 dark:bg-red-950/30 rounded-md p-2">{error}</div>}
+          <Button type="submit" className="w-full">{mode === 'login' ? 'Sign in' : 'Create account'}</Button>
+          {mode === 'login' && (
+            <div className="text-xs text-ink-500 text-center pt-2 border-t border-ink-200 dark:border-ink-700">
+              <p className="mb-2">Try the demo accounts (password: <code className="font-mono bg-ink-100 dark:bg-ink-900 px-1.5 py-0.5 rounded">password</code>):</p>
+              <div className="space-y-1">
+                <button type="button" onClick={() => { setEmail('ada@inkwell.dev'); }} className="block w-full text-left px-2 py-1 rounded hover:bg-ink-100 dark:hover:bg-ink-900">👑 ada@inkwell.dev (admin)</button>
+                <button type="button" onClick={() => { setEmail('marcus@inkwell.dev'); }} className="block w-full text-left px-2 py-1 rounded hover:bg-ink-100 dark:hover:bg-ink-900">✍️ marcus@inkwell.dev (user)</button>
+              </div>
+            </div>
+          )}
+        </form>
+
+        <p className="text-center text-sm text-ink-500 mt-4">
+          {mode === 'login' ? "Don't have an account?" : 'Already have an account?'}{' '}
+          <button onClick={() => navigate(mode === 'login' ? 'signup' : 'login')} className="text-ink-900 dark:text-ink-50 font-medium hover:underline">
+            {mode === 'login' ? 'Sign up' : 'Sign in'}
+          </button>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/* =====================================================
+   FOOTER & TOASTS
+===================================================== */
+function Footer() {
+  return (
+    <footer className="border-t border-ink-200 dark:border-ink-800 bg-ink-100/50 dark:bg-ink-800/30 mt-20">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-8">
+          <div className="col-span-2">
+            <div className="flex items-center gap-2 mb-3">
+              <div className="w-8 h-8 rounded-lg bg-ink-900 dark:bg-ink-50 flex items-center justify-center text-ink-50 dark:text-ink-900"><Icon name="feather" className="w-4 h-4" /></div>
+              <span className="font-serif text-xl font-bold">Inkwell</span>
+            </div>
+            <p className="text-sm text-ink-500 max-w-sm">A secure, scalable content management platform for writers, thinkers, and creators. Built for the long form.</p>
+          </div>
+          <div>
+            <h4 className="font-semibold text-sm mb-3">Product</h4>
+            <ul className="space-y-2 text-sm text-ink-500">
+              <li>Editor</li><li>Analytics</li><li>Subscriptions</li><li>API</li>
+            </ul>
+          </div>
+          <div>
+            <h4 className="font-semibold text-sm mb-3">Company</h4>
+            <ul className="space-y-2 text-sm text-ink-500">
+              <li>About</li><li>Blog</li><li>Careers</li><li>Contact</li>
+            </ul>
+          </div>
+        </div>
+        <div className="pt-6 border-t border-ink-200 dark:border-ink-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-ink-500">
+          <div>© {new Date().getFullYear()} Inkwell. All rights reserved.</div>
+          <div>Built with React · Tailwind · localStorage as DB</div>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+function ToastList() {
+  const { toasts } = useContext(ToastContext);
+  return (
+    <div className="fixed bottom-4 right-4 z-50 space-y-2">
+      {toasts.map(t => (
+        <div key={t.id} className={`toast-enter px-4 py-3 rounded-xl shadow-2xl text-sm font-medium ${
+          t.type === 'success' ? 'bg-green-600 text-white' :
+          t.type === 'error' ? 'bg-red-600 text-white' :
+          'bg-ink-900 text-ink-50'
+        }`}>
+          {t.message}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
